@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.21)
+project(onrobot_hex_read_sensor LANGUAGES CXX)
+find_package(onrobot_tool_api 1.3 REQUIRED)
+add_executable(onrobot_hex_read_sensor main.cpp)
+target_link_libraries(onrobot_hex_read_sensor PRIVATE onrobot::tool_api)

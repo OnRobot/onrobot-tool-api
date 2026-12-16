@@ -1,9 +1,8 @@
 # Diagnostics and device telemetry
 
-The Tool API exposes read-only device status and telemetry
-through the family-specific `diagnostics()` methods. These reads are intended
-for monitoring and troubleshooting; they are not a replacement for the
-motion-state methods and must not be called from a hard realtime callback.
+On 2FG, RG2/RG6 and 3FG grippers, use `diagnostics()` for status and
+troubleshooting. Use the motion-state methods to follow movement. Do not call
+these synchronous diagnostic methods from a hard realtime callback.
 
 Every numeric `DiagnosticValue` has a `valid` flag. Check it before using the
 value: an invalid value means the reading is unavailable, not that it is zero.
@@ -13,6 +12,13 @@ means it came from a command rather than a sensor.
 With a session, use `ParallelGripperSession::snapshot()` to read the cached
 diagnostics. The session reads diagnostics at the configured interval using
 its existing device connection.
+
+For RG2-FT, use `state()` to read both fingertips. Use `feedback()` to
+read motion and IMU data in the same response. The
+[RG2-FT guide](api/rg2ft-gripper.md#values-validity-and-freshness)
+explains which readings you can use. For evaluation tools, see
+[VG10/VGC10](api/vacuum-grippers.md), [VGP20](api/vgp20-gripper.md)
+or [HEX](api/hex-sensor.md).
 
 ## Connection identity
 
@@ -56,9 +62,9 @@ identity. None of these fields is a unique device serial number.
 
 The normal and realtime force fields preserve the firmware sign convention:
 closing into an object is negative and opening into an object is positive.
-Command force specifies how much closing force to apply. Keep its sign separate
-from the feedback convention. Preserve signed feedback; use its absolute value
-only when displaying an unsigned magnitude. Do not negate the command.
+Command force is a magnitude for the selected grip direction. Do not copy
+the sign of the measured force into the command. Use the absolute value of
+feedback only for an unsigned display.
 The status flags report whether the gripper is busy, has detected a grip, needs
 calibration, or has a linear sensor error.
 
@@ -67,7 +73,7 @@ calibration, or has a linear sensor error.
 `RgGripper::diagnostics()` reports status bits, electrical values, temperature,
 depth and width telemetry, fingertip offset, error code, and signed realtime
 linear/angular velocity. `command_force_n` has `CommandDerived` provenance:
-it reports the commanded force. RG grippers do not provide measured force
+it reports the commanded force. RG2 and RG6 do not provide measured force
 feedback, so do not display this value as contact force. The same status read
 includes the safety-switch channels and safety DC-error flag. The 5 V,
 safety-24 V, and plug-24 V readings are
@@ -79,30 +85,20 @@ device does not supply that measurement; it must not be interpreted as zero.
 `ThreeFingerGripper::diagnostics()` reports status flags, diameter and angle
 telemetry, electrical values, temperature, diameter limits, fingertip offset,
 boost-power limit, and the configured fingertip position. The force field is
-`force_percent`, expressed as a percentage; it is not Newtons.
+`force_percent`, the last force target reported by the device. Its provenance
+is `CommandDerived`; it is a percentage, not a contact-force measurement.
 
 ## ROS 2 publication
 
-The ROS 2 `GripperStateBroadcaster` publishes a standard
-`diagnostic_msgs/msg/DiagnosticArray` status at `/diagnostics` for a standalone
-gripper. Its default topic name is relative, so a namespaced instance publishes
-`/<namespace>/diagnostics`; set the broadcaster's `diagnostics_topic` parameter
-to remap it. The status contains model, firmware/profile identity, connection
-and fault state, sample age, safety flags, health counters, and every available
-family-specific diagnostic value as a named key/value entry. Fields that are
-not supported by the selected model or explicitly invalidated are omitted.
-Cached values can remain present while their age increases; check the status
-level and `diagnostic_age` before using them. Use the typed state message to
-check each field's validity flag.
+To publish RG2-FT readings in ROS, use the
+[motion session](https://github.com/OnRobot/onrobot-ros2/blob/main/onrobot_rg2ft/README.md)
+if you need control, or the standalone
+[sensor collector](https://github.com/OnRobot/onrobot-ros2/blob/main/onrobot_rg2ft_sensor/README.md)
+if you need only sensors. Do not run both on the same gripper.
 
-For parallel grippers, `GripperState.firmware` and the diagnostic `firmware`
-key contain the observed version (plus source hash on 2FG). Invalid or
-unsupported identity is an empty typed string and diagnostic `unknown`.
-`firmware_source=device-connection` identifies observed information. A supplied
-`firmware` configuration label is retained only as `configured_firmware`, never
-as the observed identity.
-
-The RG command-force echo is labelled as command-derived in the API and is
-never published as measured force. For 3FG devices, the force key is a
-percentage. Applications should inspect `status.level`, the diagnostic
-message, and the typed state validity fields before acting on a value.
+The [ROS gripper state broadcaster](https://github.com/OnRobot/onrobot-ros2/blob/main/onrobot_gripper_controllers/README.md#diagnostics)
+publishes `diagnostic_msgs/msg/DiagnosticArray` on `diagnostics` in the
+gripper's namespace. Check the status level, diagnostic age and the typed
+state's validity flags before using a reading. A cached value can remain in
+the message as it ages. A configured firmware label is not an observed device
+identity.
