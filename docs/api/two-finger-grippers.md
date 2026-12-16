@@ -8,22 +8,38 @@ See [supported devices](../supported-devices.md) for realtime compatibility.
 
 | Coordinate | Meaning |
 |---|---|
-| External width | Opening used to grip the outside of an object |
-| Internal width | Opening used to expand inside a workpiece |
-| Task aperture | External width in realtime and parallel-session commands |
+| External width | Gap between the inner contact faces; use it to grip around an object |
+| Internal width | Distance between the outer contact faces; use it to grip inside an opening |
+| Task aperture feedback | External width, even during a conventional internal grip |
 | Raw width | Mechanism width used by `gripRaw()` |
 
-Finger configuration affects external/internal limits. Read `limits()` rather
-than hardcoding an aperture range. Realtime and parallel-session commands use
-external grip; realtime internal grip is not available.
+Read `limits()` for the fitted fingers and the selected grip direction.
+Conventional commands support both directions, whether the fingers are mounted
+inward or outward. The [session](parallel-gripper-session.md#conventional-internal-grip)
+defaults to external grip; pass `GripType::Internal` for an internal grip.
+Realtime commands use external grip only.
+
+Use `fingerSettings()` to read how the gripper is configured. To check a
+configuration without changing it, use `configureFingers()` with
+`ConfigurationMismatchPolicy::Reject`. See [mounted-finger settings](parallel-gripper-session.md#mounted-finger-settings)
+before requesting an update.
 
 ## Conventional control
+
+These limits apply to direct `grip()` and `move()` calls. For an internal
+grip through a session, supply a positive force instead of zero.
 
 | Parameter | Unit | Valid range |
 |---|---|---|
 | `width_mm` | mm | Device-reported limits for the selected grip type |
 | `force_n` | N | Zero selects the device minimum; otherwise at least 20 N on 2FG7 or 40 N on 2FG14, up to the reported conventional force limit |
 | `speed_percent` | % | 1-100; the device's percentage setting, which is not a linear mm/s scale |
+
+Before running a motion example, replace the host and target with values verified
+for your installation. Secure the gripper, clear its workspace and provide an
+independent means of stopping the equipment. Support the workpiece before
+stopping or releasing a grip.
+The example requests an external grip and then Stop. It does not wait for contact.
 
 ```cpp
 #include <onrobot_tool_api/two_finger_gripper.hpp>
@@ -37,12 +53,9 @@ int main()
 }
 ```
 
-Replace the host and target with values verified for your installation.
-Secure the gripper, clear its workspace and provide an independent means of
-stopping the equipment before running motion examples. Support the workpiece
-before stopping or releasing a grip.
-
-`move()` accepts the same values in `MoveCommand`. `open()` and `close()` use
+For an internal grip with `grip()` or `move()`, pass
+`GripType::Internal` and the target outer span. `move()` accepts the same
+values in `MoveCommand`. `open()` and `close()` use
 the device-reported external-width endpoints, maximum conventional force and
 100% speed; use `grip()` or `move()` when selecting force and speed explicitly.
 
@@ -109,10 +122,9 @@ certified speed limits. You can also send native `speed_percent` commands.
 raw motor width, signed force and `raw_status`. Widths are mm; force is N.
 `limits()` supplies width limits and conventional/realtime force ceilings.
 
-Closing into an object produces **negative** signed force feedback; opening
-into an object produces **positive** feedback. Command force is a closing-force
-magnitude, not signed feedback. Preserve the signed feedback; use its absolute value only when
-displaying an unsigned magnitude.
+Closing into an object gives **negative** force feedback; opening into an
+object gives **positive** feedback. The command takes a force magnitude, not
+this signed measurement. Use the absolute value only for an unsigned display.
 
 `diagnostics()` adds electrical readings, temperature, status and statistics,
 with validity flags. See [diagnostics](../diagnostics.md).
@@ -126,17 +138,25 @@ with validity flags. See [diagnostics](../diagnostics.md).
 | `RealtimeForcePositionCommand` | Aperture (mm), closing force (N), maximum approach velocity (mm/s) |
 | `RealtimeForceVelocityCommand` | Closing force (N), signed approach velocity (mm/s) |
 
-Position must stay within live external-width limits. Maximum approach velocity
-is 0-300 mm/s; signed velocity is -300-300 mm/s. Positive velocity opens and
-negative velocity closes. On 2FG7 firmware 1.0.34 and newer, opening ignores
-force; non-opening requests below 30 N (including zero) execute at 30 N.
-Negative targets are rejected. On earlier supported 2FG7 firmware, use at
-least 30 N; on 2FG14 use at least 40 N. Targets must not exceed the current realtime force limit
-from `limits()`. If no positive ceiling is reported, the SDK uses 95 N for
-2FG7 or 196 N for 2FG14. Releasing a force hold using a position command requires
-a target more than 1 mm above the current aperture. Use Stop to stop motion.
+Position must stay within the current external-width limits. Maximum approach
+velocity is 0-300 mm/s; signed velocity is -300-300 mm/s. Positive velocity
+opens and negative velocity closes.
 
-One position command with all required arguments:
+Choose the force target for the connected model and firmware:
+
+- On 2FG7 firmware 1.0.34 and newer, opening ignores force. Non-opening requests
+  below 30 N, including zero, execute at 30 N. Negative targets are rejected.
+- On earlier supported 2FG7 firmware, use at least 30 N.
+- On 2FG14, use at least 40 N.
+
+Do not exceed the current realtime force limit from `limits()`. If no positive
+ceiling is reported, the SDK uses 95 N for 2FG7 or 196 N for 2FG14.
+To release a force hold with a position command, set a target more than 1 mm
+above the current aperture. Use Stop to stop motion.
+
+The example below sends one position command with all required arguments, then
+Stop. `realtimeCycle()` performs one synchronous command/feedback transaction;
+it does not create or refresh a loop.
 
 ```cpp
 #include <onrobot_tool_api/two_finger_gripper.hpp>
@@ -152,8 +172,7 @@ int main()
 }
 ```
 
-`realtimeCycle()` performs one synchronous command/feedback transaction; it
-does not create or refresh a loop. It returns task aperture/velocity, raw
+The returned feedback contains task aperture/velocity, raw
 mechanism position, signed measured force and status from the same exchange.
 Use the explicit Stop API to leave realtime control, not a zero-force command.
 For a managed loop, command watchdog and recovery, use

@@ -1,38 +1,36 @@
 # Installation
 
-The packages support Ubuntu 24.04 on amd64 (x86_64). Download the matching
-runtime and development packages from the
-[latest GitHub Release](https://github.com/OnRobot/onrobot-tool-api/releases/latest).
+Use Ubuntu 24.04 on amd64 (x86_64). To build a C++ application, use the
+runtime and development packages from the **same build**. If you already have
+the pair, use those files. For a published SDK, download both from the same
+[GitHub Release](https://github.com/OnRobot/onrobot-tool-api/releases/latest).
 
 | Package | Contents |
 |---|---|
-| `libonrobot-tool-api1` | Shared library required at runtime |
-| `libonrobot-tool-api-dev` | Public headers, complete user documentation and CMake integration |
+| `libonrobot-tool-api1_<version>_amd64.deb` | Shared library required at runtime |
+| `libonrobot-tool-api-dev_<version>_amd64.deb` | Public headers, guides, examples and CMake integration |
 
-Install both packages to build applications. From the directory containing
-the downloaded pair:
+Check that both filenames have the same complete Debian version in place of
+`<version>`. On an offline system, make the dependencies available first.
+Run this command from a directory containing **only one matching pair**:
 
 ```bash
 sudo apt install \
-  ./libonrobot-tool-api1_<version>_amd64.deb \
-  ./libonrobot-tool-api-dev_<version>_amd64.deb
+  ./libonrobot-tool-api1_*_amd64.deb \
+  ./libonrobot-tool-api-dev_*_amd64.deb
 ```
 
-Replace `<version>` with the complete Debian version printed in the filenames.
-Use the same version and architecture for both packages. The development
-package requires the exact matching runtime. The package manager installs
-runtime dependencies, including `libmodbus5`; applications do not need Tool
-API source or `libmodbus-dev`.
+The runtime depends on `libmodbus5`. You do not need the Tool API source or
+`libmodbus-dev` to build your application.
 
-An offline system must already have the declared dependencies available.
 The installed documentation starts at
 `/usr/share/doc/onrobot_tool_api/README.md` and matches the GitHub guides for
 that SDK release.
 
 ## Use from CMake
 
-Applications require C++17 or newer. Save `main.cpp` and this `CMakeLists.txt`
-in the same directory:
+Use CMake 3.21 or newer and a C++17 compiler. Save this `CMakeLists.txt` next
+to the `main.cpp` from the [read-only 2FG7 example](getting-started.md#read-state-over-modbus-tcp):
 
 ```cmake
 cmake_minimum_required(VERSION 3.21)
@@ -44,7 +42,7 @@ add_executable(read_gripper main.cpp)
 target_link_libraries(read_gripper PRIVATE onrobot::tool_api)
 ```
 
-Continue with the [read-only example](getting-started.md).
+The example shows the build command and what a successful read prints.
 
 ## Header/runtime mismatch
 

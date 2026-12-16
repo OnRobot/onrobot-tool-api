@@ -20,11 +20,26 @@ workspace. The minimum must be at least zero and below the configured maximum.
 | Maximum width | 110 mm | 160 mm |
 | Maximum target force | 40 N | 120 N |
 
+These are SDK command limits. They do not guarantee that the fitted pads can
+reach that opening. Set a smaller range if your fingertips or workspace require it.
+Use `fingerSettings()` to read the stored fingertip offset. This is the only
+RG finger setting the SDK can change. See [mounted-finger settings](parallel-gripper-session.md#mounted-finger-settings)
+to check an installation without writing settings.
+
 ## Conventional control
 
 `RgMoveCommand` contains width in mm and positive target force in N.
 Width must stay within the configured limits; force must not exceed the model
-maximum. There is no conventional speed-percentage field on RG commands.
+maximum and must be large enough to encode as a positive value. The SDK
+rejects invalid force targets before sending a command. There is no conventional
+speed-percentage field on RG commands.
+
+Before running the example, replace the host, limits and target with values
+verified for your installation. Secure the gripper, clear its workspace and
+provide an independent means of stopping the equipment. Support the workpiece
+before stopping or releasing a grip.
+The example sends Stop immediately after the move command. It does not wait
+for the gripper to reach 50 mm.
 
 ```cpp
 #include <onrobot_tool_api/rg_gripper.hpp>
@@ -39,11 +54,6 @@ int main()
 }
 ```
 
-Replace the host, limits and target with values verified for your installation.
-Secure the gripper, clear its workspace and provide an independent means of
-stopping the equipment before running motion examples. Support the workpiece
-before stopping or releasing a grip.
-
 ## State and diagnostics
 
 `state()` provides busy/grip flags, both safety-switch channels and safety DC
@@ -53,15 +63,15 @@ raw status. Field suffixes identify units: mm, V, A, °C and rad.
 
 `identity()` returns product code and firmware version; `configuration()` reads
 the long-term power limit. `diagnostics()` provides readings with validity flags.
-RG command-force feedback is **command-derived, not measured contact force**;
-do not present it as a force-sensor reading. See [diagnostics](../diagnostics.md).
+RG2 and RG6 report the force target, **not measured contact force**.
+See [diagnostics](../diagnostics.md).
 
 ## Realtime control
 
 | Command | Input | Limit |
 |---|---|---|
 | `RgRealtimePositionCommand` | Fingertip-compensated aperture (mm), positive force (N) | Configured aperture range; model force ceiling; force must encode to a nonzero value |
-| `RgRealtimeVelocityCommand` | Signed mechanism angular velocity (rad/s) | RG2: 67.35°/s; RG6: 48.65°/s |
+| `RgRealtimeVelocityCommand` | Signed mechanism angular velocity (rad/s) | Maximum magnitude: RG2 67.35°/s; RG6 48.65°/s. Multiply by π/180 for the exact limit in rad/s. |
 
 Positive angular velocity opens; negative closes. The velocity command has no
 force-target field. Position and conventional control use the same compensated

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.4
+
+- Add RG2-FT conventional control, realtime control and sensor readings
+  over Compute Box TCP.
+- Keep RG2-FT motion faults visible during settings reads. Wait for the
+  final Stop result when a session closes.
+- Add conventional internal grip for 2FG7 and 2FG14. Applications can verify
+  mounted-finger settings on both models and on RG2 and RG6 before motion.
+- Fix a 2FG7 issue that could prevent conventional grip commands from
+  specifying an aperture speed after a firmware update.
+- Check conventional grip widths after rounding to the device resolution.
+- Reject RG2 and RG6 conventional grip commands if the requested force rounds
+  to zero.
+- Fix directory permissions in the Debian runtime and development packages.
+- For evaluation only: add mounted-finger configuration for 3FG15 and 3FG25,
+  vacuum control for VG10, VGC10 and VGP20, and force/torque readings for HEX.
+
 ## 1.2.1
 
 - Clarify documentation.
